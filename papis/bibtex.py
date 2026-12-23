@@ -852,6 +852,7 @@ def author_list_to_author(doc: Document, author_list: list[dict[str, Any]]) -> s
     but takes into account some BibTeX peculiarities:
     * The separator between the authors is always *"and"* and
     * Authors with only a family or given names are surrounded by curly brackets.
+    * A final *"others"* is a BibTeX keyword (i.e. *"et al."*) and is left as is.
 
     :returns: an author string.
     """
@@ -875,6 +876,8 @@ def author_list_to_author(doc: Document, author_list: list[dict[str, Any]]) -> s
         given = author.get("given")
         if family and given:
             result.append(fmt.format(au=author))
+        elif family == "others" and result and author is author_list[-1]:
+            result.append(family)
         elif family:
             result.append(f"{{{family}}}")
         elif given:

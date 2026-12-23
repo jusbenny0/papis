@@ -519,3 +519,29 @@ def test_export_editor_without_list(tmp_config: TemporaryConfiguration) -> None:
 
     doc = from_data({"type": "book", "ref": "ref", "editor": "Angela Martin"})
     assert exporter([doc]) == "@book{ref,\n  editor = {Angela Martin},\n}"
+
+
+@pytest.mark.parametrize("key", ["author", "editor"])
+@pytest.mark.parametrize(
+    "names",
+    [
+        # a final "others" is a keyword in BibTeX, so it should not be protected
+        "Halpert, Jim and others",
+        "{World Health Organization} and others",
+        # but it is a normal name anywhere else
+        "{others} and Halpert, Jim",
+        "{others}",
+        "Halpert, Jim and others, Some",
+    ],
+)
+def test_import_and_others(
+    tmp_config: TemporaryConfiguration, key: str, names: str
+) -> None:
+    from papis.bibtex import bibtex_to_dict
+    from papis.document import from_data
+    from papis.exporters.bibtex import exporter
+
+    orig = f"@book{{ref,\n  {key} = {{{names}}},\n}}"
+
+    (result,) = bibtex_to_dict(orig)
+    assert exporter([from_data(result)]) == orig
