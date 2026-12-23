@@ -1,0 +1,31 @@
+name: kontrola
+on:
+  push:
+    branches: ["ci/kontrola-papis-editor"]
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with: {fetch-depth: 0}
+    - uses: actions/setup-python@v7
+      with: {python-version: '3.13'}
+    - run: make ci-install
+    - run: |
+        git show a314c38c:papis/exporters/bibtex.py > /tmp/base.py
+        cp papis/exporters/bibtex.py /tmp/fix.py
+        cp /tmp/base.py papis/exporters/bibtex.py; python kontrola/m.py > /tmp/base.txt 2>&1
+        cp /tmp/fix.py papis/exporters/bibtex.py; python kontrola/m.py > /tmp/fix.txt 2>&1
+        echo "=====BASE"; cat /tmp/base.txt; echo "=====FIX"; cat /tmp/fix.txt; echo "=====DIFF"; diff /tmp/base.txt /tmp/fix.txt || true
+    - run: |
+        sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends texlive-binaries texlive-base >/dev/null
+        cd /tmp
+        cat > r.bib <<'B'
+        @proceedings{a, editor={World Health Organization and Martin, Angela}, title={T1}, year={2020}}
+        @proceedings{b, editor={{World Health Organization} and Martin, Angela}, title={T2}, year={2020}}
+        @proceedings{c, editor={World Health Organization; Martin, Angela}, title={T3}, year={2020}}
+        B
+        printf '\\relax\n\\citation{*}\n\\bibstyle{abbrv}\n\\bibdata{r}\n' > r.aux
+        bibtex r; cat r.bbl
