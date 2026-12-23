@@ -14,18 +14,16 @@ jobs:
       with: {python-version: '3.13'}
     - run: make ci-install
     - run: |
-        git show a314c38c:papis/exporters/bibtex.py > /tmp/base.py
-        cp papis/exporters/bibtex.py /tmp/fix.py
-        cp /tmp/base.py papis/exporters/bibtex.py; python kontrola/m.py > /tmp/base.txt 2>&1
-        cp /tmp/fix.py papis/exporters/bibtex.py; python kontrola/m.py > /tmp/fix.txt 2>&1
-        echo "=====BASE"; cat /tmp/base.txt; echo "=====FIX"; cat /tmp/fix.txt; echo "=====DIFF"; diff /tmp/base.txt /tmp/fix.txt || true
-    - run: |
-        sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends texlive-binaries texlive-base >/dev/null
-        cd /tmp
-        cat > r.bib <<'B'
-        @proceedings{a, editor={World Health Organization and Martin, Angela}, title={T1}, year={2020}}
-        @proceedings{b, editor={{World Health Organization} and Martin, Angela}, title={T2}, year={2020}}
-        @proceedings{c, editor={World Health Organization; Martin, Angela}, title={T3}, year={2020}}
-        B
-        printf '\\relax\n\\citation{*}\n\\bibstyle{abbrv}\n\\bibdata{r}\n' > r.aux
-        bibtex r; cat r.bbl
+        for bp in "bibtexparser>=2" "bibtexparser<2"; do
+          python -m pip install -q --pre "$bp"; python -m pip list | grep -i bibtexparser
+          for h in a314c38c 20cc52f5 8a5a42bc; do
+            git checkout -q $h -- papis tests; echo "##### $bp $h"
+            python kontrola/o.py 2>&1
+          done
+        done
+    - name: new tests, only the second commit reverted
+      run: |
+        python -m pip install -q "bibtexparser>=2"
+        git checkout -q 8a5a42bc -- papis tests; git checkout -q 20cc52f5 -- papis/bibtex.py
+        python -m pytest tests/test_bibtex.py -q 2>&1 | grep -E "^E  |^FAILED| passed" || true
+        git checkout -q 8a5a42bc -- papis; python -m pytest tests/test_bibtex.py -q 2>&1 | grep -E "^FAILED| passed"
