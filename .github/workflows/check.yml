@@ -1,0 +1,63 @@
+name: check
+on:
+  push:
+    branches: ["ci/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.15']
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ matrix.python-version }}
+    - run: make ci-install
+    - run: python -m pip list | grep -i -E "bibtexparser|pylatexenc"
+    - name: command line, before and after
+      run: |
+        cat > /tmp/in.bib <<'B'
+        @proceedings{who2020,
+          editor = {{World Health Organization} and Martin, Angela},
+          title = {Some proceedings},
+          year = {2020},
+        }
+        B
+        mkdir -p ~/.config/papis /tmp/lib
+        printf '[settings]\ndefault-library = t\n[t]\ndir = /tmp/lib\n' > ~/.config/papis/config
+        papis add --batch --from bibtex /tmp/in.bib
+        cat /tmp/lib/*/info.yaml
+        for sep in '" and "' '"; "'; do
+          rm -rf /tmp/lib/*; papis cache clear || true
+          papis --set multiple-authors-separator "$sep" add --batch --from bibtex /tmp/in.bib
+          git show a314c38c:papis/exporters/bibtex.py > papis/exporters/bibtex.py
+          echo "== BEFORE sep=$sep"; papis export --all --format bibtex -o /tmp/before.bib; cat /tmp/before.bib
+          git checkout papis/exporters/bibtex.py
+          echo "== AFTER sep=$sep"; papis export --all --format bibtex -o /tmp/after.bib; cat /tmp/after.bib
+          rm -f /tmp/before.bib /tmp/after.bib
+        done
+    - name: before the fix (new tests, old exporter)
+      if: success() || failure()
+      run: |
+        git show a314c38c:papis/exporters/bibtex.py > papis/exporters/bibtex.py
+        python -m pytest tests/test_bibtex.py -q 2>&1 | tee before.txt || true
+        git checkout papis/exporters/bibtex.py
+        grep -E "2 failed, [0-9]+ passed" before.txt
+        rm before.txt
+    - name: lint
+      if: success() || failure()
+      run: make ci-lint
+    - name: full tests
+      if: success() || failure()
+      run: make ci-test
+    - name: old bibtexparser
+      if: success() || failure()
+      run: |
+        python -m pip install "bibtexparser<2"
+        python -m pytest tests/test_bibtex.py -q
