@@ -216,8 +216,8 @@ def to_bibtex(
                     bibtex_journal_key,
                     document["ref"],
                 )
-        elif bib_key == "author" and "author_list" in document:
-            bib_value = author_list_to_author(document, document["author_list"])
+        elif bib_key in {"author", "editor"} and f"{bib_key}_list" in document:
+            bib_value = author_list_to_author(document, document[f"{bib_key}_list"])
 
         override_key = f"{bib_key}_latex"
         if override_key in document:

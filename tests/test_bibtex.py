@@ -473,3 +473,49 @@ def test_import_institution(tmp_config: TemporaryConfiguration) -> None:
 
     from_result = exporter([from_data(to_result)])
     assert from_result == orig
+
+
+def test_import_editor_institution(tmp_config: TemporaryConfiguration) -> None:
+    from papis.bibtex import bibtex_to_dict
+    from papis.document import from_data
+    from papis.exporters.bibtex import exporter
+
+    orig = (
+        "@proceedings{who2020,\n"
+        "  editor = {{World Health Organization} and Martin, Angela},\n"
+        "  title = {Some proceedings},\n"
+        "  year = {2020},\n"
+        "}"
+    )
+
+    (result,) = bibtex_to_dict(orig)
+    assert exporter([from_data(result)]) == orig
+
+
+def test_export_editor_list_separator(tmp_config: TemporaryConfiguration) -> None:
+    import papis.config
+    from papis.document import author_list_to_author, from_data
+    from papis.exporters.bibtex import exporter
+
+    papis.config.set("multiple-authors-separator", "; ")
+
+    editors = [
+        {"family": "Halpert", "given": "Jim"},
+        {"family": "Beesly", "given": "Pam"},
+    ]
+    editor = author_list_to_author({"author_list": editors})
+    assert editor == "Halpert, Jim; Beesly, Pam"
+
+    # NOTE: BibTeX names are always separated by "and"
+    doc = {"type": "book", "ref": "ref", "editor": editor, "editor_list": editors}
+    assert exporter([from_data(doc)]) == (
+        "@book{ref,\n  editor = {Halpert, Jim and Beesly, Pam},\n}"
+    )
+
+
+def test_export_editor_without_list(tmp_config: TemporaryConfiguration) -> None:
+    from papis.document import from_data
+    from papis.exporters.bibtex import exporter
+
+    doc = from_data({"type": "book", "ref": "ref", "editor": "Angela Martin"})
+    assert exporter([doc]) == "@book{ref,\n  editor = {Angela Martin},\n}"
